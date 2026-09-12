@@ -1,0 +1,26 @@
+# data produced by the pipeline
+data/
+*.duckdb
+!dashboard/demo/lanka_retail_serving.duckdb
+*.duckdb.wal
+.tmp/
+
+# dbt
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/seeds/*.csv
+logs/
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+
+# secrets
+.env
+dbt/.user.yml

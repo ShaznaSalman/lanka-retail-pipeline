@@ -1,0 +1,48 @@
+# Data contract for the nightly POS export each store sends.
+# The ingestion step enforces it: a file whose header cannot be mapped onto these columns is rejected whole;
+# rows that break an "error" rule go to bronze.sales_quarantine; "warn" rules keep the row and record a warning.
+# Each rule is a SQL condition that a good row satisfies.
+dataset: sales_lines
+version: 3
+owner: retail-data-engineering
+source: Store POS nightly export (CSV, UTF-8, one file per store per business day)
+file_pattern: '^store_(?P<store_id>S[0-9]{2})_(?P<business_date>[0-9]{4}-[0-9]{2}-[0-9]{2})(?:_(?P<tag>late|resend))?\.csv$'
+
+columns:
+  - {name: transaction_id, description: "Receipt id: store-yyyymmdd-sequence"}
+  - {name: line_no, description: "Line number within the receipt"}
+  - {name: store_id, description: "Store that made the sale"}
+  - {name: sold_at, description: "Local time of the sale, yyyy-mm-dd hh:mm:ss (Asia/Colombo)"}
+  - {name: sku, description: "Product code from the product catalogue"}
+  - {name: quantity, description: "Units sold; negative for a return"}
+  - {name: unit_price_lkr, description: "Shelf price per unit in LKR"}
+  - {name: discount_lkr, description: "Discount on the whole line in LKR"}
+  - {name: payment_method, description: "How the receipt was paid"}
+  - {name: customer_id, description: "Loyalty member id, empty for walk-in shoppers", pii: pseudonymous}
+
+# known renames from POS software versions: received name -> contract name
+aliases:
+  unit_price: unit_price_lkr        # POS 5.x (S07 from 2026-03-01)
+
+# extra columns that are expected and dropped
+ignored_columns: [pos_version]
+
+rules:
+  - {name: transaction_id_present, severity: error, sql: "transaction_id IS NOT NULL AND transaction_id <> ''"}
+  - {name: transaction_id_format, severity: error, sql: "regexp_full_match(transaction_id, 'S[0-9]{2}-[0-9]{8}-[0-9]{5}')"}
+  - {name: line_no_integer, severity: error, sql: "TRY_CAST(line_no AS INTEGER) >= 1"}
+  - {name: store_matches_file, severity: error, sql: "store_id = _file_store_id"}
+  - {name: sold_at_valid, severity: error, sql: "TRY_STRPTIME(sold_at, '%Y-%m-%d %H:%M:%S') IS NOT NULL"}
+  - {name: sold_on_business_date, severity: error,
+     sql: "CAST(TRY_STRPTIME(sold_at, '%Y-%m-%d %H:%M:%S') AS DATE) = _business_date"}
+  - {name: sku_present, severity: error, sql: "sku IS NOT NULL AND sku <> ''"}
+  - {name: sku_in_catalogue, severity: error, sql: "sku IN (SELECT sku FROM _catalogue)"}
+  - {name: quantity_nonzero_integer, severity: error,
+     sql: "TRY_CAST(quantity AS INTEGER) BETWEEN -50 AND 100 AND TRY_CAST(quantity AS INTEGER) <> 0"}
+  - {name: price_numeric, severity: error, sql: "TRY_CAST(unit_price_lkr AS DECIMAL(12,2)) > 0"}
+  - {name: price_near_list_price, severity: error,
+     sql: "TRY_CAST(unit_price_lkr AS DOUBLE) BETWEEN 0.5 * (SELECT list_price FROM _catalogue c WHERE c.sku = t.sku) AND 1.5 * (SELECT list_price FROM _catalogue c WHERE c.sku = t.sku)"}
+  - {name: discount_valid, severity: error, sql: "TRY_CAST(discount_lkr AS DECIMAL(12,2)) >= 0"}
+  - {name: payment_method_known, severity: warn, sql: "payment_method IN ('Cash', 'Card', 'LankaQR', 'Mobile wallet')"}
+  - {name: customer_id_format, severity: warn,
+     sql: "customer_id IS NULL OR customer_id = '' OR regexp_full_match(customer_id, 'C[0-9]{6}')"}

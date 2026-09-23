@@ -1,0 +1,22 @@
+# Data contract for the loyalty system's daily export of new members.
+dataset: customers
+version: 1
+owner: retail-data-engineering
+source: Loyalty CRM daily export (CSV, UTF-8)
+file_pattern: '^customers_(?P<business_date>[0-9]{4}-[0-9]{2}-[0-9]{2})\.csv$'
+
+columns:
+  - {name: customer_id, description: "Loyalty member id"}
+  - {name: email, description: "Member email address", pii: direct,
+     handling: "salted SHA-256 at ingestion; the address is never stored"}
+  - {name: home_store_id, description: "Store where the member signed up"}
+  - {name: signup_date, description: "Date the member joined"}
+  - {name: marketing_opt_in, description: "Y if the member agreed to marketing"}
+
+aliases: {}
+ignored_columns: []
+
+rules:
+  - {name: customer_id_format, severity: error, sql: "regexp_full_match(customer_id, 'C[0-9]{6}')"}
+  - {name: signup_date_valid, severity: error, sql: "TRY_CAST(signup_date AS DATE) IS NOT NULL"}
+  - {name: opt_in_flag, severity: warn, sql: "marketing_opt_in IN ('Y', 'N')"}

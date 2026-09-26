@@ -1,0 +1,6 @@
+-r pipeline.txt
+-r dbt.txt
+-r apps.txt
+pytest==8.4.2
+httpx==0.28.1
+ruff==0.17.4

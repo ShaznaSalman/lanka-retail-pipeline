@@ -1,0 +1,7 @@
+lanka_retail:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../data/warehouse/lanka_retail.duckdb') }}"
+      threads: 4

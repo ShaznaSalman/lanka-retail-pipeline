@@ -1,0 +1,45 @@
+name: lanka_retail
+version: "1.0.0"
+profile: lanka_retail
+config-version: 2
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # days re-processed on every incremental run, so late files and re-sends are picked up
+  incremental_lookback_days: 3
+
+models:
+  lanka_retail:
+    +persist_docs: {relation: true, columns: true}
+    silver:
+      +schema: silver
+      +materialized: view
+      +tags: ["silver"]
+    intermediate:
+      +schema: silver
+      +materialized: view
+      +tags: ["silver"]
+    gold:
+      +schema: gold
+      +materialized: table
+      +tags: ["gold"]
+
+seeds:
+  lanka_retail:
+    +schema: reference
+    stores:
+      +column_types: {opened_on: date, size_factor: double}
+    store_closures:
+      +column_types: {closed_from: date, closed_to: date}
+
+data_tests:
+  +store_failures: false
+
+flags:
+  send_anonymous_usage_stats: false

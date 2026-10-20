@@ -1,0 +1,5 @@
+# dbt runs in its own virtual environment inside the Airflow image, so its dependencies never clash with Airflow's.
+# duckdb must match the version the pipeline uses, or the two would disagree about the warehouse file format.
+dbt-core==1.12.8
+dbt-duckdb==1.11.1
+duckdb==2.0.1

@@ -1,0 +1,30 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: Raw data as received, loaded by the Python ingestion step (see pipeline/ingest.py).
+    schema: bronze
+    loaded_at_field: "_ingested_at"
+    freshness:
+      warn_after: {count: 30, period: hour}
+      error_after: {count: 54, period: hour}
+    tables:
+      - name: sales_lines
+        description: POS lines that passed the sales_lines data contract. All columns are text, as received.
+        columns:
+          - name: transaction_id
+            data_tests: [not_null]
+          - name: _business_date
+            data_tests: [not_null]
+      - name: sales_quarantine
+        description: POS lines that broke an error rule of the contract; `_dq_issue` lists the rules.
+      - name: customers
+        description: Loyalty members. The email is replaced by a salted SHA-256 hash at ingestion.
+      - name: fx_rates
+        description: Daily USD exchange rates from the open currency-api (jsDelivr / Cloudflare mirrors).
+        loaded_at_field: "fetched_at"
+        freshness: null
+      - name: weather_daily
+        description: Daily weather per store city from the Open-Meteo archive and forecast APIs.
+        loaded_at_field: "fetched_at"
+        freshness: null

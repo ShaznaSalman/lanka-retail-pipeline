@@ -1,0 +1,84 @@
+version: 2
+
+models:
+  - name: stg_sales_lines
+    description: >
+      Typed, de-duplicated POS lines (silver). Duplicate lines in the store exports are dropped here: the copy
+      ingested last wins. Incremental by business date with a short look-back for late files.
+    columns:
+      - name: sale_line_id
+        description: transaction_id + line_no, unique per line
+        data_tests: [unique, not_null]
+      - name: business_date
+        data_tests: [not_null]
+      - name: store_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stores'), field: store_id}}
+      - name: sku
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('products'), field: sku}}
+      - name: quantity
+        data_tests:
+          - not_null
+          - accepted_range: {arguments: {min_value: -50, max_value: 100}}
+      - name: payment_method
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['Cash', 'Card', 'LankaQR', 'Mobile wallet']}
+              config: {severity: warn}
+      - name: customer_id
+        description: Loyalty member, null for walk-in shoppers. Pseudonymous.
+        data_tests:
+          - relationships:
+              arguments: {to: ref('stg_customers'), field: customer_id}
+              config: {severity: warn}
+
+  - name: stg_customers
+    description: Loyalty members, latest record per member. The email is stored only as a salted SHA-256 hash.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: email_sha256
+        description: Salted SHA-256 of the lower-cased email; the address itself never reaches the warehouse.
+        data_tests: [not_null, unique]
+
+  - name: stg_fx_rates
+    columns:
+      - name: rate_date
+        data_tests: [unique, not_null]
+      - name: usd_lkr
+        description: Sri Lankan rupees per US dollar
+        data_tests:
+          - not_null
+          - accepted_range: {arguments: {min_value: 200, max_value: 400}}
+
+  - name: stg_weather
+    columns:
+      - name: weather_date
+        data_tests: [not_null]
+      - name: precipitation_mm
+        data_tests:
+          - accepted_range: {arguments: {min_value: 0, max_value: 500}}
+    data_tests:
+      - unique:
+          arguments: {column_name: "city || weather_date"}
+
+  - name: int_fx_daily_filled
+    description: A rate for every calendar day; gaps carry the last published rate forward.
+    columns:
+      - name: rate_date
+        data_tests: [unique, not_null]
+      - name: days_carried_forward
+        data_tests:
+          - accepted_range:
+              arguments: {max_value: 5}
+              config: {severity: warn}
+
+  - name: int_sales_enriched
+    columns:
+      - name: usd_lkr
+        data_tests: [not_null]
+      - name: category
+        data_tests: [not_null]

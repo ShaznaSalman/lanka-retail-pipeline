@@ -1,0 +1,82 @@
+version: 2
+
+models:
+  - name: fct_sales_lines
+    description: >
+      Sales fact, one row per receipt line, in LKR and USD. Grain: sale_line_id. Incremental (delete+insert by
+      sale_date) with a look-back, so the daily run only touches the last few days.
+    columns:
+      - name: sale_line_id
+        data_tests: [unique, not_null]
+      - name: sale_date
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_date'), field: date_day}}
+      - name: store_id
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_store'), field: store_id}}
+      - name: sku
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_product'), field: sku}}
+      - name: fx_usd_lkr
+        data_tests: [not_null]
+      - name: net_sales_usd
+        data_tests: [not_null]
+
+  - name: dim_date
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+  - name: dim_store
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+  - name: dim_product
+    columns:
+      - name: sku
+        data_tests: [unique, not_null]
+  - name: dim_customer
+    description: Loyalty members with lifetime value. Pseudonymous; no direct identifiers.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+
+  - name: mart_daily_store_kpis
+    description: One row per store and trading day with traffic, revenue, margin, loyalty and weather.
+    data_tests:
+      - unique:
+          arguments: {column_name: "store_id || sale_date"}
+    columns:
+      - name: net_revenue_lkr
+        data_tests: [not_null]
+      - name: gross_margin_pct
+        data_tests:
+          - accepted_range: {arguments: {min_value: 0.05, max_value: 0.6}}
+
+  - name: mart_customer_rfm
+    description: RFM scores and segment per loyalty member.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: segment
+        data_tests:
+          - accepted_values:
+              arguments: {values: ['Champions', 'Loyal', 'New or occasional', 'At risk', 'Hibernating']}
+
+  - name: mart_weather_impact
+    description: Store traffic on dry and rainy days, indexed against each store's normal level.
+    columns:
+      - name: rain_band
+        data_tests: [unique]
+
+  - name: mart_monthly_pnl
+    description: Monthly P&L per store with operating costs prorated by trading days.
+    data_tests:
+      - unique:
+          arguments: {column_name: "store_id || month"}
+
+  - name: ml_store_daily_features
+    description: Leakage-free features for revenue forecasting (lags and trailing means use earlier days only).
+    data_tests:
+      - unique:
+          arguments: {column_name: "store_id || sale_date"}

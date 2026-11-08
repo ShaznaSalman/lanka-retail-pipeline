@@ -1,0 +1,66 @@
+# Airflow UI on http://localhost:8080, the REST API on http://localhost:8000/docs, the dashboard on http://localhost:8501.
+# Postgres holds Airflow's own metadata.
+# The warehouse is the DuckDB file in ./data, shared with the host so you can query it with any DuckDB client.
+#
+#   cp .env.example .env
+#   docker compose up --build
+#
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - airflow-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      retries: 10
+
+  airflow:
+    build: .
+    command: standalone
+    user: "${AIRFLOW_UID:-50000}:0"        # on Linux, set AIRFLOW_UID=$(id -u) in .env so ./data stays yours
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"     # local development only: no login
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/opt/airflow/data
+      - ./airflow/dags:/opt/airflow/dags
+      - ./dbt:/opt/airflow/dbt
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.apps
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    environment:
+      API_KEY: ${API_KEY:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data:ro          # read-only: the apps never write to the warehouse
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.apps
+    command: streamlit run dashboard/app.py --server.port 8501 --server.address 0.0.0.0
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data:ro
+
+volumes:
+  airflow-db:

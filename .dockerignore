@@ -1,0 +1,11 @@
+.git
+.github
+data
+.tmp
+**/__pycache__
+**/*.duckdb
+dbt/target
+dbt/logs
+dbt/seeds/*.csv
+.venv
+.env

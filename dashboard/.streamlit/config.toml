@@ -1,0 +1,13 @@
+[theme]
+base = "dark"
+primaryColor = "#3ccf91"            # interface accent (sea green); charts use the validated data palette
+backgroundColor = "#191919"         # = the chart surface the palette was validated against
+secondaryBackgroundColor = "#232826"
+textColor = "#efefef"
+font = "sans serif"
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false

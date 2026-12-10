@@ -10,6 +10,8 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.162-009688)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.68-FF4B4B)
 
+**[Open the live dashboard](https://lanka-retail-pipeline-bwmfkegbikxv5oyp2pmsps.streamlit.app/)**: runs on the demo snapshot, so no setup is needed. If it has been asleep, it takes about 30 seconds to wake up.
+
 A production-style data platform for a fictional chain of ten supermarkets in Sri Lanka. Every night it
 **extracts** store sales files and two public APIs, **validates** them against data contracts, **loads** them
 into a DuckDB warehouse in Bronze, Silver and Gold layers, **transforms** them with dbt, **forecasts** revenue
